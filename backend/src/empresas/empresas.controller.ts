@@ -29,11 +29,7 @@ export class EmpresasController {
       return await this.empresasService.findAll();
     } catch (error: unknown) {
       throw new HttpException(
-        {
-          message: 'Error al obtener empresas',
-          // BUG-06: nunca exponer el error interno al cliente
-          detail: error instanceof Error ? error.stack : String(error),
-        },
+        'Error al obtener empresas',
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
