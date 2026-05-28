@@ -54,9 +54,11 @@ export function EmpresaSelector({ onSelect }: EmpresaSelectorProps) {
     );
   }
 
-  // BUG-11: El error se guarda en estado pero nunca se renderiza.
-  // El usuario ve la pantalla vacia sin saber que ocurrio un error.
-  // Deberia mostrar un mensaje de error si error !== null.
+  if (error) {
+    return (
+      <p className="text-red-600">Error al cargar las empresas: {error}</p>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
