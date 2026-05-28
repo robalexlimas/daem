@@ -121,3 +121,33 @@ Se elimina el campo `password` del objeto payload. El token contiene unicamente 
 
 **Commit:** `77bd25a`
 
+---
+
+## Hallazgos propios
+
+### Hallazgo 1 — SQL Injection en query de resumen financiero
+
+**Archivo y linea:** `backend/src/empresas/empresas.service.ts:41-50`
+
+**Descripcion:**
+La query del endpoint `GET /empresas/:id/resumen` construia el SQL interpolando directamente `empresaId`, `ejercicio` y `mes` mediante template literals. Un atacante que controle cualquiera de esos parametros puede inyectar SQL arbitrario y acceder o modificar datos de otras empresas.
+
+**Correccion aplicada:**
+Se reemplaza la interpolacion por parametros posicionales `$1`, `$2`, `$3` que el driver `pg` escapa de forma segura. La query y los valores se pasan por separado a `pool.query()`.
+
+**Commit:** `b7ba6f3`
+
+---
+
+### Hallazgo 2 — Offset de mes en `nombreMes()`
+
+**Archivo y linea:** `frontend/src/lib/formatters.ts:35`
+
+**Descripcion:**
+El array `MESES` esta indexado desde 0 pero la funcion recibe el mes en formato 1-12. `MESES[mes]` con `mes=1` devuelve `'Febrero'` en lugar de `'Enero'`. Con `mes=12` devuelve `undefined` y cae en `'Mes desconocido'` en lugar de `'Diciembre'`.
+
+**Correccion aplicada:**
+Se cambia `MESES[mes]` por `MESES[mes - 1]` para alinear el indice base-0 del array con el formato 1-12 del parametro.
+
+**Commit:** `c2cedb3`
+
