@@ -1,130 +1,123 @@
-# INFORME.md — [Tu nombre]
-
-> Completa este documento para cada bug encontrado.
-> Una explicacion honesta y razonada vale mas que una correccion sin justificacion.
+# INFORME.md
 
 ---
 
 ## REP-01
 
-**Archivo y linea:** <!-- ej: backend/src/auth/jwt.guard.ts:25 -->
+**Archivo y linea:** `backend/src/auth/jwt.guard.ts:19`
 
 **Descripcion del problema:**
-<!-- Que ocurre exactamente y por que es un problema -->
+Cuando una peticion llega sin el header `Authorization`, el guard lanzaba un `UnauthorizedException` cuyo mensaje incluia `request.path` y `request.ip` mediante template literals. NestJS serializa ese mensaje directamente en el cuerpo de la respuesta HTTP 401, por lo que el cliente recibia la ruta interna y la IP del servidor en claro.
 
 **Impacto:**
-<!-- Seguridad / rendimiento / experiencia de usuario / otro -->
+Seguridad — viola OWASP A09. La IP interna revela la topologia de red privada del servidor. El path confirma que la ruta existe, facilitando la enumeracion de endpoints validos sin autenticacion.
 
 **Correccion aplicada:**
-<!-- Que cambiaste y por que -->
+Se reemplaza el mensaje con template literals por el texto generico `'No autorizado'`, sin incluir ningun dato del contexto de la peticion.
 
-**Commit:**
-<!-- Hash o nombre del commit con la correccion -->
+**Commit:** `e3fa057`
 
 ---
 
 ## REP-02
 
-**Archivo y linea:**
+**Archivo y linea:** `backend/src/auth/jwt.guard.ts:29-33`
 
 **Descripcion del problema:**
+El bloque `catch` que rodea `jwtService.verifyAsync(token)` retornaba `true` en lugar de lanzar una excepcion. En NestJS, retornar `true` desde `canActivate` significa acceso permitido. Por tanto, cualquier token malformado, expirado o con firma incorrecta pasaba el guard silenciosamente.
 
 **Impacto:**
+Seguridad critica — el mecanismo de autenticacion queda completamente anulado. Cualquier valor en el header `Authorization` permite acceder a todos los endpoints protegidos.
 
 **Correccion aplicada:**
+Se reemplaza `return true` en el catch por `throw new UnauthorizedException('Token invalido')`, de forma que cualquier fallo en la verificacion del token resulte en un 401.
 
-**Commit:**
+**Commit:** `d9620a9`
 
 ---
 
 ## REP-03
 
-**Archivo y linea:**
+**Archivo y linea:** `frontend/src/components/EmpresaSelector.tsx:11-13`
 
 **Descripcion del problema:**
+La funcion `getFreshness` calcula los minutos transcurridos desde `ultima_sync` y clasifica el estado. La logica estaba invertida: `diff > 30` retornaba `'ok'` (verde) cuando deberia retornar `'stale'` (rojo), y el caso base retornaba `'stale'` cuando deberia ser `'ok'`. Las empresas con datos de hace mas de 30 minutos aparecian en verde y las recien sincronizadas en rojo.
 
 **Impacto:**
+Experiencia de usuario — el indicador de frescura es el principal elemento visual para detectar datos desactualizados. Con la logica invertida, el usuario tomaba decisiones basadas en informacion erronea.
 
 **Correccion aplicada:**
+Se intercambian los valores de retorno: `diff > 30` retorna `'stale'` y el caso base retorna `'ok'`. La rama `warning` (entre 5 y 30 minutos) no necesitaba cambios.
 
-**Commit:**
+**Commit:** `5404476`
 
 ---
 
 ## REP-04
 
 **Archivo y linea:**
+- `frontend/src/services/api.ts:33-35`
+- `frontend/src/components/EmpresaSelector.tsx:57-59`
 
 **Descripcion del problema:**
+Dos bugs encadenados producen el mismo sintoma. Primero, `fetchEmpresas` retornaba un array vacio `[]` cuando el servidor respondia con un error HTTP (401, 500, etc.), en lugar de lanzar una excepcion. Esto impedia que el `.catch()` del componente se ejecutara. Segundo, el componente tenia un estado `error` y lo actualizaba correctamente, pero nunca lo renderizaba en el JSX, por lo que el usuario veia la pantalla vacia sin ninguna indicacion.
 
 **Impacto:**
+Experiencia de usuario — una pantalla en blanco sin mensaje no permite al usuario saber si hay un problema de red, de autenticacion o de servidor. Ademas, el error silencioso en `api.ts` oculta fallos que deberian ser visibles.
 
 **Correccion aplicada:**
+En `api.ts` se reemplaza `return []` por `throw new Error(\`Error \${res.status}: \${res.statusText}\`)`. En `EmpresaSelector.tsx` se agrega un bloque que renderiza el mensaje de error cuando `error !== null`, antes del return principal de la lista.
 
-**Commit:**
+**Commit:** `566367c`
 
 ---
 
 ## REP-05
 
-**Archivo y linea:**
+**Archivo y linea:** `backend/src/empresas/empresas.service.ts:13-21`
 
 **Descripcion del problema:**
+La query SQL no tenia clausula `WHERE`, por lo que traia todas las filas de la tabla `empresas` (activas e inactivas). El filtrado se realizaba despues en JavaScript con `.filter(e => e.activa === true)`. Con un volumen alto de registros esto supone transferir por red y cargar en memoria del proceso Node todas las filas para luego descartar la mayoria.
 
 **Impacto:**
+Rendimiento — el coste de la operacion es proporcional al total de registros de la tabla, no al subconjunto util. PostgreSQL puede resolver el filtro con un indice sobre `activa` sin escanear la tabla completa.
 
 **Correccion aplicada:**
+Se agrega `WHERE activa = true` directamente en la query SQL y se elimina el `.filter()` en memoria. La base de datos devuelve unicamente las filas necesarias.
 
-**Commit:**
+**Commit:** `7de2870`
 
 ---
 
 ## REP-06
 
-**Archivo y linea:**
+**Archivo y linea:** `backend/src/empresas/empresas.controller.ts:35`
 
 **Descripcion del problema:**
+El bloque catch del endpoint `GET /empresas` construia la respuesta de error con un campo `detail` que contenia `error.stack`. El stack trace de Node.js incluye rutas absolutas del sistema de ficheros del servidor, nombres y versiones de librerias internas, y numeros de linea del codigo fuente.
 
 **Impacto:**
+Seguridad — exponer el stack trace facilita el reconocimiento de la infraestructura del servidor (versiones vulnerables, rutas internas, estructura del proyecto) y es un vector habitual en ataques dirigidos.
 
 **Correccion aplicada:**
+Se elimina el campo `detail` y se simplifica la respuesta a un unico string generico `'Error al obtener empresas'`. El stack trace debe registrarse en el logger del servidor, no enviarse al cliente.
 
-**Commit:**
+**Commit:** `7c3a801`
 
 ---
 
 ## REP-07
 
-**Archivo y linea:**
+**Archivo y linea:** `backend/src/auth/auth.service.ts:22`
 
 **Descripcion del problema:**
+El payload del JWT incluia el campo `password` con la contraseña en texto plano. Un JWT no esta cifrado: su payload es simplemente base64url, decodificable por cualquier persona que tenga acceso al token. La contraseña quedaba expuesta en cada peticion HTTP y almacenada indefinidamente en el `localStorage` del navegador.
 
 **Impacto:**
+Seguridad critica — cualquier atacante con acceso al token (trafico de red, XSS, inspeccion del navegador) obtiene directamente la contraseña del administrador.
 
 **Correccion aplicada:**
+Se elimina el campo `password` del objeto payload. El token contiene unicamente `sub`, `email` y `rol`, que son los datos minimos necesarios para identificar al usuario y su nivel de acceso.
 
-**Commit:**
+**Commit:** `77bd25a`
 
----
-
-## Hallazgos propios (opcional)
-
-<!-- Si encontraste bugs adicionales no listados en los reportes, documentalos aqui -->
-
-### Hallazgo 1
-
-**Archivo y linea:**
-
-**Descripcion:**
-
-**Correccion:**
-
----
-
-## Reflexion final
-
-**Que cambiarias si tuvieras mas tiempo:**
-
-**Que regla del estandar de codigo fue mas dificil de cumplir y por que:**
-
-**Alguna decision tecnica que tomaste y quieras explicar:**
