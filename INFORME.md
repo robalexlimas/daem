@@ -1,4 +1,4 @@
-# INFORME.md
+# INFORME.md - Robert Alexander Limas Sierra
 
 ---
 
@@ -239,6 +239,34 @@ El metodo `formatearImporte` acepta `number | string` porque los valores numeric
 Se reemplaza `(importe as number).toFixed(2)` por `Number(importe).toFixed(2)`. `Number()` convierte correctamente tanto strings numericos como numbers, y elimina el `as number` que violaba el estandar del equipo.
 
 **Commit:** `0088853`
+
+---
+
+### Hallazgo 9 — `@types/express` ausente en devDependencies del backend
+
+**Archivo y linea:** `backend/package.json:24-35`
+
+**Descripcion:**
+`@types/express` no estaba declarado en `devDependencies`. Aunque el paquete llegaba de forma transitiva via `@nestjs/platform-express`, TypeScript no puede resolver tipos transitivos no declarados explicitamente. Al compilar dentro del contenedor Docker con `npm ci` y `ts-node-dev`, se producian dos errores encadenados: `TS7016` en `jwt.guard.ts:5` (`import { Request } from 'express'` con tipo implicito `any`) y `TS2339` en `jwt.guard.ts:23` (`Property 'headers' does not exist on type 'AuthenticatedRequest'`), siendo el segundo una consecuencia directa del primero. El backend no arrancaba y Docker Compose detenía todos los contenedores.
+
+**Correccion aplicada:**
+Se agrega `"@types/express": "^4.17.0"` a `devDependencies` en `backend/package.json` y se actualiza `package-lock.json` con `npm install --package-lock-only` para que `npm ci` en el build de Docker encuentre la entrada.
+
+**Commit:** `abf202c`
+
+---
+
+### Hallazgo 10 — Frontend sin archivos de entrada: Vite devuelve 404
+
+**Archivo y linea:** `frontend/` (directorio raiz)
+
+**Descripcion:**
+El directorio `frontend/` contenia componentes, servicios y tipos pero carecia de todos los archivos que Vite necesita para servir la aplicacion. Sin `index.html` en la raiz, Vite no tiene punto de entrada y responde HTTP 404 a cualquier peticion, incluida la del navegador. Ademas faltaban: `src/main.tsx` (montaje del arbol React), `src/App.tsx` (componente raiz con las pantallas de login, selector de empresa y resumen), `vite.config.ts` (plugin React y binding a `0.0.0.0` necesario dentro del contenedor), `tsconfig.json` (configuracion JSX), `tailwind.config.js`, `postcss.config.js` y `src/index.css` (sin estos tres, las clases de Tailwind usadas en todos los componentes no generan ningun estilo CSS).
+
+**Correccion aplicada:**
+Se crean los ocho archivos ausentes. `App.tsx` implementa el flujo completo: pantalla de login con llamada a `POST /auth/login`, pantalla de seleccion de empresa usando el componente `EmpresaSelector` existente, y pantalla de resumen financiero con los datos devueltos por `GET /empresas/:id/resumen`. `vite.config.ts` configura `server.host: true` para que Vite escuche en todas las interfaces dentro del contenedor, permitiendo que el puerto mapeado `5173:5173` sea accesible desde el host.
+
+**Commit:** `1ecbdcd`
 
 ---
 
