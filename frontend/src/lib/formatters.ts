@@ -32,7 +32,7 @@ const MESES = [
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];
 export function nombreMes(mes: number): string {
-  return MESES[mes] ?? 'Mes desconocido'; // BUG-BASURA: deberia ser MESES[mes - 1]
+  return MESES[mes - 1] ?? 'Mes desconocido';
 }
 
 // Trunca un texto a un maximo de caracteres
