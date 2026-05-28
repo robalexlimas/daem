@@ -1,4 +1,4 @@
-export type Programa = 'A3ECO' | 'A3NOM' | 'A3GES';
+export type Programa = 'A3ECO' | 'A3NOM' | 'A3GES' | 'A3ASE';
 
 export interface Empresa {
   id: string;
