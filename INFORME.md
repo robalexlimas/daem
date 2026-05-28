@@ -225,3 +225,17 @@ El endpoint `GET /empresas/:id/resumen` aceptaba cualquier valor de `mes` y `eje
 Se lanzan `BadRequestException` si `mes` no esta entre 1 y 12, o si `ejercicio` esta fuera del rango 1900-2100, antes de llamar al servicio.
 
 **Commit:** `f45ffdc`
+
+---
+
+### Hallazgo 8 — Cast invalido en `formatearImporte`
+
+**Archivo y linea:** `backend/src/reportes/reportes.service.ts:51-53`
+
+**Descripcion:**
+El metodo `formatearImporte` acepta `number | string` porque los valores numericos pueden llegar como string desde PostgreSQL. Sin embargo, usaba `(importe as number).toFixed(2)` para formatear el valor. El cast `as number` es una instruccion exclusiva de TypeScript que desaparece al compilar a JavaScript — no convierte el valor en runtime. Si `importe` llega como string, `.toFixed()` no existe en `String.prototype` y lanza `TypeError: importe.toFixed is not a function`.
+
+**Correccion aplicada:**
+Se reemplaza `(importe as number).toFixed(2)` por `Number(importe).toFixed(2)`. `Number()` convierte correctamente tanto strings numericos como numbers, y elimina el `as number` que violaba el estandar del equipo.
+
+**Commit:** `0088853`
