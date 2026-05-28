@@ -2,10 +2,6 @@ import { useEffect, useState } from 'react';
 import type { Empresa, FreshnessStatus } from '../types';
 import { fetchEmpresas } from '../services/api';
 
-// Calcula el estado de frescura basado en ultima_sync
-// BUG-10: El calculo es incorrecto — usa minutos pero la comparacion esta invertida.
-// ok deberia ser < 5 min, warning entre 5 y 30, stale > 30.
-// Actualmente ok es > 30 min (invertido).
 function getFreshness(ultima_sync: string): FreshnessStatus {
   const diff = (Date.now() - new Date(ultima_sync).getTime()) / 1000 / 60;
   if (diff > 30) return 'stale';
@@ -32,7 +28,6 @@ interface EmpresaSelectorProps {
 export function EmpresaSelector({ onSelect }: EmpresaSelectorProps) {
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [loading, setLoading] = useState(true);
-  // BUG-11: El estado de error existe pero nunca se usa para mostrar nada al usuario
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {

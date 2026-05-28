@@ -26,8 +26,6 @@ export async function fetchEmpresas(): Promise<Empresa[]> {
     headers: { Authorization: `Bearer ${getToken()}` },
   });
 
-  // BUG-09: No maneja el error HTTP — si el servidor devuelve 401 o 500
-  // la funcion retorna un array vacio silenciosamente en lugar de lanzar error
   if (!res.ok) {
     throw new Error(`Error ${res.status}: ${res.statusText}`);
   }
