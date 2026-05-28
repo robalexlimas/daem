@@ -13,12 +13,11 @@ export class EmpresasService {
     const result = await this.pool.query<Empresa>(
       `SELECT id, nombre, nif, programa, activa, ultima_sync
        FROM empresas
+       WHERE activa = true
        ORDER BY nombre`
-      // BUG-04: falta WHERE activa = true en la query
     );
 
-    // El filtro se hace en memoria — ineficiente y no escala
-    return result.rows.filter(e => e.activa === true);
+    return result.rows;
   }
 
   async getResumen(
