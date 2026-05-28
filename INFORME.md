@@ -239,3 +239,16 @@ El metodo `formatearImporte` acepta `number | string` porque los valores numeric
 Se reemplaza `(importe as number).toFixed(2)` por `Number(importe).toFixed(2)`. `Number()` convierte correctamente tanto strings numericos como numbers, y elimina el `as number` que violaba el estandar del equipo.
 
 **Commit:** `0088853`
+
+---
+
+## Reflexion final
+
+**Que cambiarias si tuvieras mas tiempo:**
+Implementaria un sistema de logging robusto y centralizado. El `LoggerMiddleware` ya existe en el proyecto pero esta desactivado. Lo reactivaria con un filtro que sanitice campos sensibles (`password`, `Authorization`, `access_token`) antes de persistir, permitiendo trazabilidad completa sin comprometer seguridad. Complementaria esto con un logger estructurado (JSON) en los bloques catch del backend — actualmente los errores se ocultan al cliente correctamente pero tampoco se registran en ningun sitio, lo que hace imposible diagnosticar fallos en produccion.
+
+**Que regla del estandar de codigo fue mas dificil de cumplir y por que:**
+Cero `: any` ni `as any`. El caso de `(request as any).user` en el guard requeria entender como NestJS gestiona el contexto HTTP sobre Express y definir interfaces propias (`JwtPayload`, `AuthenticatedRequest`) en lugar de recurrir al cast rapido.
+
+**Alguna decision tecnica que tomaste y quieras explicar:**
+En REP-04 se corrigieron dos capas del mismo problema en un unico commit porque son dos mitades inseparables del mismo fallo funcional: corregir solo `api.ts` sin el componente hubiera dejado el error propagandose correctamente pero sin mostrarse al usuario, y corregir solo el componente sin `api.ts` hubiera dejado un estado `error` que nunca se poblaba. Separarlo en dos commits hubiera creado un estado intermedio con comportamiento incoherente.
