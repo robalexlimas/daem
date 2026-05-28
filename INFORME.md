@@ -149,5 +149,20 @@ El array `MESES` esta indexado desde 0 pero la funcion recibe el mes en formato 
 **Correccion aplicada:**
 Se cambia `MESES[mes]` por `MESES[mes - 1]` para alinear el indice base-0 del array con el formato 1-12 del parametro.
 
-**Commit:** `c2cedb3`
+**Commit:** `4d7594b`
 
+---
+
+### Hallazgo 3 — Uso de `: any` y `as any` en `api.ts` y `jwt.guard.ts`
+
+**Archivo y linea:**
+- `frontend/src/services/api.ts:21` — `const data: any`
+- `backend/src/auth/jwt.guard.ts:24` — `(request as any).user`
+
+**Descripcion:**
+Dos usos de `any` que violan el estandar del equipo. En `api.ts` el tipo de la respuesta del login no estaba declarado. En `jwt.guard.ts` se usaba `as any` para asignar el payload al campo `user` del request, que Express no incluye por defecto en su interfaz `Request`.
+
+**Correccion aplicada:**
+En `api.ts` se reemplaza `data: any` por el tipo explicito `{ access_token: string }`. En `jwt.guard.ts` se definen las interfaces `JwtPayload` (con los campos `sub`, `email` y `rol`) y `AuthenticatedRequest` (que extiende `Request` añadiendo `user?: JwtPayload`). El generico de `getRequest<>()` se cambia a `AuthenticatedRequest`, eliminando la necesidad del cast.
+
+**Commit:** `67a90fe`
