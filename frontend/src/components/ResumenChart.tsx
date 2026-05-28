@@ -29,8 +29,11 @@ const DATOS_EJEMPLO: DatoGrafico[] = [
 export function ResumenChart({ datos = DATOS_EJEMPLO }: ResumenChartProps) {
   const [mesSeleccionado, setMesSeleccionado] = useState<number | null>(null);
 
+  // TODO: se necesita validar en el caso que datos venga vacio o con valores iguales a 0
+  // si el maxValor 1 es adecuado o se necesita otro valor
   const maxValor = Math.max(
     ...datos.flatMap(d => [d.ingresos, d.gastos]),
+    1,
   );
 
   return (
