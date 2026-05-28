@@ -19,7 +19,6 @@ export class AuthService {
     const payload = {
       sub: 1,
       email,
-      password,          // BUG-01: nunca incluir password en el payload del JWT
       rol: 'admin',
     };
 
