@@ -165,4 +165,63 @@ Dos usos de `any` que violan el estandar del equipo. En `api.ts` el tipo de la r
 **Correccion aplicada:**
 En `api.ts` se reemplaza `data: any` por el tipo explicito `{ access_token: string }`. En `jwt.guard.ts` se definen las interfaces `JwtPayload` (con los campos `sub`, `email` y `rol`) y `AuthenticatedRequest` (que extiende `Request` añadiendo `user?: JwtPayload`). El generico de `getRequest<>()` se cambia a `AuthenticatedRequest`, eliminando la necesidad del cast.
 
-**Commit:** `67a90fe`
+**Commit:** `0910823`
+
+---
+
+### Hallazgo 4 — Inconsistencia en el tipo `Programa`
+
+**Archivo y linea:**
+- `frontend/src/types/index.ts:1`
+- `backend/src/empresas/empresas.types.ts:1`
+- `backend/src/common/config.ts:42`
+
+**Descripcion:**
+`config.ts` declara `PROGRAMAS_SOPORTADOS` con cuatro valores (`A3ECO`, `A3NOM`, `A3GES`, `A3ASE`), pero el tipo `Programa` tanto en el frontend como en el backend solo incluia tres, omitiendo `A3ASE`. Una empresa con ese programa en base de datos seria tipada incorrectamente en runtime y no se manejaría en ningun switch o comparacion exhaustiva.
+
+**Correccion aplicada:**
+Se agrega `'A3ASE'` al union type `Programa` en `frontend/src/types/index.ts` y en `backend/src/empresas/empresas.types.ts`, alineando ambos con `PROGRAMAS_SOPORTADOS`.
+
+**Commit:** `e824126`
+
+---
+
+### Hallazgo 5 — CORS completamente abierto
+
+**Archivo y linea:** `backend/src/main.ts:6`
+
+**Descripcion:**
+`app.enableCors()` sin opciones configura `Access-Control-Allow-Origin: *`, permitiendo peticiones desde cualquier dominio. Esto expone la API a ataques CSRF desde paginas maliciosas que podrian hacer peticiones autenticadas en nombre del usuario.
+
+**Correccion aplicada:**
+Se restringe el origen a `process.env.CORS_ORIGIN` con fallback a `http://localhost:5173` para desarrollo. En produccion basta con definir la variable de entorno con el dominio real del frontend.
+
+**Commit:** `377068e`
+
+---
+
+### Hallazgo 6 — Division por cero en `ResumenChart`
+
+**Archivo y linea:** `frontend/src/components/ResumenChart.tsx:32-34`
+
+**Descripcion:**
+`maxValor` se calcula con `Math.max` sobre todos los importes y se usa como divisor para calcular la altura de las barras en porcentaje. Si todos los valores son 0, `maxValor = 0` y la division produce `NaN`, dejando las barras sin renderizar. Si `datos` llega vacio, `Math.max()` sin argumentos retorna `-Infinity`.
+
+**Correccion aplicada:**
+Se agrega `1` como argumento adicional a `Math.max(...)`, garantizando que `maxValor` nunca sea menor que 1 y eliminando ambos casos problematicos sin alterar el comportamiento visual con datos reales. Sin embargo, se debe validar que 1 como maxValor sea adecuado para los valores que se desean visualizar en la grafica.
+
+**Commit:** `9997633`
+
+---
+
+### Hallazgo 7 — Sin validacion de rango de mes y ejercicio
+
+**Archivo y linea:** `backend/src/empresas/empresas.controller.ts:47-49`
+
+**Descripcion:**
+El endpoint `GET /empresas/:id/resumen` aceptaba cualquier valor de `mes` y `ejercicio` sin validar su rango. Un `mes=0` o `mes=13` ejecutaba la query SQL con ese valor, no encontraba filas, y devolvía HTTP 200 con todos los totales a 0, sin indicar al cliente que el parametro era invalido.
+
+**Correccion aplicada:**
+Se lanzan `BadRequestException` si `mes` no esta entre 1 y 12, o si `ejercicio` esta fuera del rango 1900-2100, antes de llamar al servicio.
+
+**Commit:** `f45ffdc`
